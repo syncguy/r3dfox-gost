@@ -94,8 +94,20 @@ OSInfo** OSInfo::GetInstanceStorage() {
 #pragma clang diagnostic pop
 
     DWORD os_type = 0;
-    ::GetProductInfo(version_info.dwMajorVersion, version_info.dwMinorVersion,
-                     0, 0, &os_type);
+    // GetProductInfo is available only on Vista and later. Keep the existing
+    // XP product-type classification below and avoid a hard loader dependency.
+    if (version_info.dwMajorVersion >= 6) {
+      HMODULE kernel32 = ::GetModuleHandleW(L"kernel32.dll");
+      if (kernel32) {
+        auto get_product_info = reinterpret_cast<decltype(&::GetProductInfo)>(
+            ::GetProcAddress(kernel32, "GetProductInfo"));
+        if (get_product_info &&
+            !get_product_info(version_info.dwMajorVersion,
+                              version_info.dwMinorVersion, 0, 0, &os_type)) {
+          os_type = 0;
+        }
+      }
+    }
 
     return new OSInfo(version_info, GetSystemInfoStorage(), os_type);
   }();
