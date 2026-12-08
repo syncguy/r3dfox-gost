@@ -88,7 +88,8 @@ int Child() {
 bool Run() {
   HANDLE raw = nullptr;
   if (!::OpenProcessToken(::GetCurrentProcess(),
-      TOKEN_QUERY | TOKEN_DUPLICATE | TOKEN_IMPERSONATE, &raw))
+      TOKEN_QUERY | TOKEN_DUPLICATE | TOKEN_IMPERSONATE |
+          TOKEN_ASSIGN_PRIMARY, &raw))
     return Failure("OpenProcessToken", ::GetLastError());
   Handle original(raw);
   // DISABLE_MAX_PRIVILEGE is the existing XP-native mechanism.
