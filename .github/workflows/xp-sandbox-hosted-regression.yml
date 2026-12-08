@@ -1,0 +1,75 @@
+name: XP sandbox hosted regression suite
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Exact win-153-xp-sandbox source commit (40 hex chars)'
+        type: string
+        required: true
+        default: '8671f388680996b594ac6749a5b32624a21128f8'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: xp-sandbox-hosted-regression
+  cancel-in-progress: false
+
+jobs:
+  hosted-regression:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha }}
+    steps:
+      - name: Validate source identity input
+        shell: pwsh
+        run: |
+          if ($env:SOURCE_SHA -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'Use an exact lowercase Git commit SHA'
+          }
+      - name: Checkout exact sandbox experiment source
+        id: checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Set up x86 MSVC environment
+        id: toolchain
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: 01 — Startup information
+        id: startup_info
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.toolchain.outcome == 'success' }}
+        shell: pwsh
+        run: ./.github/scripts/xp/test-sandbox-startup-info.ps1
+      - name: 02 — Product information
+        id: product_info
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.toolchain.outcome == 'success' }}
+        shell: pwsh
+        run: ./.github/scripts/xp/test-sandbox-product-info.ps1
+      - name: 03 — Handle transfer
+        id: handle_transfer
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.toolchain.outcome == 'success' }}
+        shell: pwsh
+        run: ./.github/scripts/xp/test-sandbox-handle-transfer.ps1
+      - name: 04 — Restricted launch
+        id: restricted_launch
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.toolchain.outcome == 'success' }}
+        shell: pwsh
+        run: ./.github/scripts/xp/test-sandbox-restricted-launch.ps1
+      - name: 05 — DACL decisions
+        id: restricted_dacl
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' && steps.toolchain.outcome == 'success' }}
+        shell: pwsh
+        run: ./.github/scripts/xp/test-sandbox-restricted-dacl.ps1
+      - name: Publish combined evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xp-sandbox-hosted-regression-evidence
+          path: xp-sandbox-*-evidence/*.txt
+          if-no-files-found: error
