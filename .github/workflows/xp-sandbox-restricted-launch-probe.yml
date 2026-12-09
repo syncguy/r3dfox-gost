@@ -1,0 +1,47 @@
+name: XP sandbox restricted-launch probe (hosted)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Exact win-153-xp-sandbox source commit (40 hex chars)'
+        required: true
+        type: string
+        default: '2b9f3f4a1e106c550196a7f5326f6416901e303f'
+
+permissions:
+  contents: read
+
+jobs:
+  restricted-launch:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha }}
+    steps:
+      - name: Validate source identity input
+        shell: pwsh
+        run: |
+          if ($env:SOURCE_SHA -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'Use an exact lowercase Git commit SHA'
+          }
+      - name: Checkout exact sandbox experiment source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Set up x86 MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+      - name: Test restricted primary token and suspended child launch
+        shell: pwsh
+        run: ./.github/scripts/xp/test-sandbox-restricted-launch.ps1
+      - name: Upload hosted evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xp-sandbox-restricted-launch-hosted-evidence
+          path: xp-sandbox-restricted-launch-evidence/*.txt
+          if-no-files-found: warn

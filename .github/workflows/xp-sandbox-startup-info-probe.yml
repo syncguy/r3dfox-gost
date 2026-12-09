@@ -1,0 +1,51 @@
+name: XP sandbox startup-information probe (hosted)
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_sha:
+        description: 'Exact win-153-xp-sandbox source commit (40 hex chars)'
+        type: string
+        required: true
+        default: '1975e797b4a8d757ba61200553e532d4989ffde7'
+
+permissions:
+  contents: read
+
+jobs:
+  startup-information:
+    runs-on: windows-2022
+    timeout-minutes: 15
+    env:
+      SOURCE_SHA: ${{ inputs.source_sha }}
+    steps:
+      - name: Validate source identity input
+        shell: pwsh
+        run: |
+          if ($env:SOURCE_SHA -cnotmatch '^[0-9a-f]{40}$') {
+            throw 'Use an exact lowercase Git commit SHA'
+          }
+
+      - name: Checkout exact sandbox experiment source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.source_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Set up x86 MSVC environment
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x86
+
+      - name: Compile actual owner and run hosted native/missing-export probe
+        shell: pwsh
+        run: ./.github/scripts/xp/test-sandbox-startup-info.ps1
+
+      - name: Upload hosted evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xp-sandbox-startup-info-hosted-evidence
+          path: xp-sandbox-probe-evidence/*.txt
+          if-no-files-found: warn
